@@ -158,7 +158,6 @@ export default function ChatApp() {
   // ─── MAIN APP ───────────────────────────────────────────────────────────────
   return (
     <>
-      {/* Force html/body/next root to fill viewport with zero overflow */}
       <style>{`
         html, body, #__next {
           margin: 0; padding: 0;
@@ -264,18 +263,22 @@ export default function ChatApp() {
 
         {/* ── MITM PANEL ── */}
         <div style={styles.mitmPanel}>
+          {/* Simple header — no "Professor View" label */}
           <div style={styles.mitmHeader}>
-            <div style={styles.mitmTitle}>⚠️ Man in middle View</div>
-            <div style={styles.mitmSub}>MitM Wiretap — what the attacker sees</div>
+            <div style={styles.mitmTitle}>⚠️ MitM Wiretap</div>
+            <div style={styles.mitmSub}>What the attacker sees on the network</div>
           </div>
+
           <div style={styles.mitmBody}>
             {mitmLogs.length === 0 && (
               <div style={styles.mitmEmpty}>
                 Waiting for traffic...<br />Start a chat to see intercepted data.
               </div>
             )}
+
             {mitmLogs.map((log, i) => (
               <div key={i} style={styles.mitmCard}>
+                {/* Card header */}
                 <div style={styles.mitmCardHeader}>
                   <span style={styles.mitmCardType}>
                     {log.type === "KEY_EXCHANGE" ? "🔑 Key Exchange" : "✉️ Message"}
@@ -283,11 +286,13 @@ export default function ChatApp() {
                   <span style={styles.mitmCardTime}>{log.time}</span>
                 </div>
 
+                {/* Route */}
                 <div style={styles.mitmSection}>
                   <span style={styles.mitmLabel}>Route</span>
                   <span style={styles.mitmValue}>{log.from} → {log.to}</span>
                 </div>
 
+                {/* IV */}
                 {log.iv && (
                   <div style={styles.mitmSection}>
                     <span style={styles.mitmLabel}>IV (Random Nonce)</span>
@@ -295,24 +300,28 @@ export default function ChatApp() {
                   </div>
                 )}
 
+                {/* Payload */}
                 <div style={styles.mitmSection}>
                   <span style={styles.mitmLabel}>
                     {log.type === "KEY_EXCHANGE" ? "Encrypted AES Key" : "Encrypted Payload"}
                   </span>
                   <code style={styles.mitmPayload}>
-                    {log.payload.length > 80 ? log.payload.slice(0, 80) + "..." : log.payload}
+                    {log.payload.length > 100 ? log.payload.slice(0, 100) + "..." : log.payload}
                   </code>
                 </div>
 
+                {/* Plain-English explanation */}
                 <div style={styles.mitmExplain}>
                   {log.type === "KEY_EXCHANGE"
-                    ? "This AES key is locked with RSA encryption. Attacker can see it but cannot open it — only the recipient's private RSA key can unlock it."
-                    : "This is the real message, scrambled with AES-256. Without the AES key, it's meaningless random data."}
+                    ? "This AES key is locked with RSA encryption. The attacker can see it but cannot open it — only the recipient's private RSA key can unlock it."
+                    : "This is the real message, scrambled with AES-256. Without the AES key, it's meaningless random data to the attacker."}
                 </div>
 
+                {/* Verdict */}
                 <div style={styles.mitmVerdict}>❌ Attacker cannot decrypt this</div>
               </div>
             ))}
+
             <div ref={mitmEndRef} />
           </div>
         </div>
@@ -345,20 +354,17 @@ const styles = {
     border: "none", fontWeight: 600, fontSize: 14, cursor: "pointer",
   },
 
-  // Fills the full viewport — no scrollbar on body
   appWrapper: {
-    display: "flex",
-    height: "100vh",
-    width: "100vw",
-    overflow: "hidden",
-    background: "#f0f2f5",
+    display: "flex", height: "100vh", width: "100vw",
+    overflow: "hidden", background: "#f0f2f5",
   },
 
+  // ── SIDEBAR — fixed narrow width ──
   sidebar: {
-    width: 240, minWidth: 180,
+    width: 220, minWidth: 180,
     display: "flex", flexDirection: "column",
     background: "#fff", borderRight: "1px solid #e9edef",
-    overflow: "hidden",
+    overflow: "hidden", flexShrink: 0,
   },
   sidebarHeader: {
     display: "flex", alignItems: "center", gap: 10,
@@ -388,6 +394,7 @@ const styles = {
   chatItemSub: { fontSize: 11, color: "#888", marginTop: 1 },
   onlineDot: { width: 8, height: 8, borderRadius: "50%", background: "#25D366", flexShrink: 0 },
 
+  // ── CHAT — takes remaining space ──
   chatArea: {
     flex: 1, display: "flex", flexDirection: "column",
     background: "#efeae2", overflow: "hidden",
@@ -404,24 +411,19 @@ const styles = {
   },
   chatHeaderName: { fontWeight: 600, fontSize: 15, color: "#fff" },
   chatHeaderSub: { fontSize: 11, color: "rgba(255,255,255,0.8)", marginTop: 1 },
-
-  // This is the only scrollable region in the chat column
-  messagesArea: {
-    flex: 1, overflowY: "auto", padding: "16px 12px",
-  },
+  messagesArea: { flex: 1, overflowY: "auto", padding: "16px 12px" },
   bubbleSent: {
     background: "#d9fdd3", borderRadius: "8px 0px 8px 8px",
-    padding: "7px 10px", maxWidth: 320, fontSize: 14, color: "#111",
+    padding: "7px 10px", maxWidth: 340, fontSize: 14, color: "#111",
     boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
   },
   bubbleReceived: {
     background: "#fff", borderRadius: "0px 8px 8px 8px",
-    padding: "7px 10px", maxWidth: 320, fontSize: 14, color: "#111",
+    padding: "7px 10px", maxWidth: 340, fontSize: 14, color: "#111",
     boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
   },
   bubbleSender: { fontSize: 11, fontWeight: 600, color: "#128C7E", marginBottom: 2 },
   bubbleTime: { fontSize: 10, color: "#999", textAlign: "right", marginTop: 3 },
-
   inputRow: {
     display: "flex", alignItems: "center", gap: 8,
     padding: "8px 12px", background: "#f0f2f5",
@@ -438,57 +440,57 @@ const styles = {
     display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
   },
 
+  // ── MITM PANEL — wider ──
   mitmPanel: {
-    width: 280, minWidth: 240,
+    width: 380,           // ← increased from 280
+    minWidth: 320,
     display: "flex", flexDirection: "column",
     background: "#fff", borderLeft: "1px solid #e9edef",
-    overflow: "hidden",
+    overflow: "hidden", flexShrink: 0,
   },
   mitmHeader: {
-    padding: "12px 14px", background: "#b71c1c",
+    padding: "14px 16px", background: "#b71c1c",
     color: "#fff", flexShrink: 0,
   },
-  mitmTitle: { fontWeight: 700, fontSize: 14 },
-  mitmSub: { fontSize: 11, opacity: 0.85, marginTop: 2 },
-
-  // Only the log list scrolls inside the panel
+  mitmTitle: { fontWeight: 700, fontSize: 15 },
+  mitmSub: { fontSize: 12, opacity: 0.85, marginTop: 2 },
   mitmBody: {
     flex: 1, overflowY: "auto",
-    padding: 10, display: "flex", flexDirection: "column", gap: 10,
+    padding: 12, display: "flex", flexDirection: "column", gap: 12,
   },
-  mitmEmpty: { fontSize: 12, color: "#999", textAlign: "center", marginTop: 32, lineHeight: 1.8 },
+  mitmEmpty: { fontSize: 13, color: "#999", textAlign: "center", marginTop: 40, lineHeight: 1.8 },
   mitmCard: {
-    borderRadius: 8, border: "1px solid #e9edef",
+    borderRadius: 10, border: "1px solid #e9edef",
     overflow: "hidden", background: "#fafafa",
   },
   mitmCardHeader: {
     display: "flex", justifyContent: "space-between", alignItems: "center",
-    padding: "6px 10px", background: "#ffcdd2",
+    padding: "8px 12px", background: "#ffcdd2",
   },
-  mitmCardType: { fontSize: 12, fontWeight: 700, color: "#b71c1c" },
-  mitmCardTime: { fontSize: 10, color: "#888" },
-  mitmSection: { padding: "6px 10px 0", display: "flex", flexDirection: "column", gap: 2 },
+  mitmCardType: { fontSize: 13, fontWeight: 700, color: "#b71c1c" },
+  mitmCardTime: { fontSize: 11, color: "#888" },
+  mitmSection: { padding: "8px 12px 0", display: "flex", flexDirection: "column", gap: 3 },
   mitmLabel: {
-    fontSize: 10, fontWeight: 600, color: "#888",
-    textTransform: "uppercase", letterSpacing: "0.5px",
+    fontSize: 10, fontWeight: 700, color: "#888",
+    textTransform: "uppercase", letterSpacing: "0.6px",
   },
-  mitmValue: { fontSize: 12, color: "#333" },
+  mitmValue: { fontSize: 13, color: "#333" },
   mitmCode: {
-    fontFamily: "monospace", fontSize: 10, background: "#eee",
-    padding: "2px 5px", borderRadius: 4, wordBreak: "break-all", color: "#333",
+    fontFamily: "monospace", fontSize: 11, background: "#eee",
+    padding: "3px 6px", borderRadius: 4, wordBreak: "break-all", color: "#333",
   },
   mitmPayload: {
-    fontFamily: "monospace", fontSize: 9, background: "#1a1a2e",
-    color: "#e0e0e0", padding: "6px 8px", borderRadius: 4,
-    wordBreak: "break-all", lineHeight: 1.5, display: "block",
+    fontFamily: "monospace", fontSize: 10, background: "#1a1a2e",
+    color: "#e0e0e0", padding: "8px 10px", borderRadius: 4,
+    wordBreak: "break-all", lineHeight: 1.6, display: "block",
   },
   mitmExplain: {
-    margin: "6px 10px 4px", padding: "6px 8px",
+    margin: "8px 12px 4px", padding: "8px 10px",
     background: "#fff3e0", borderLeft: "3px solid #ff9800",
-    borderRadius: "0 4px 4px 0", fontSize: 11, color: "#555", lineHeight: 1.5,
+    borderRadius: "0 6px 6px 0", fontSize: 12, color: "#555", lineHeight: 1.6,
   },
   mitmVerdict: {
-    margin: "0 10px 10px", fontSize: 11,
-    fontWeight: 600, color: "#b71c1c", paddingTop: 4,
+    margin: "0 12px 12px", fontSize: 12,
+    fontWeight: 700, color: "#b71c1c", paddingTop: 4,
   },
 };
