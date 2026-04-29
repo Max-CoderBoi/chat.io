@@ -1,329 +1,3 @@
-// "use client";
-
-// import { useState, useEffect, useRef } from "react";
-// import { io } from "socket.io-client";
-// import {
-//   generateRSAKeyPair,
-//   importRSAPublicKey,
-//   generateAESKey,
-//   exportAESKey,
-//   importAESKey,
-//   rsaEncrypt,
-//   rsaDecrypt,
-//   aesEncryptMessage,
-//   aesDecryptMessage,
-//   hashPassword,
-// } from "../utils/crypto";
-
-// export default function ChatApp() {
-//   const [socket, setSocket] = useState(null);
-//   const [username, setUsername] = useState("");
-//   const [password, setPassword] = useState("");
-//   const [isLoggedIn, setIsLoggedIn] = useState(false);
-//   const [error, setError] = useState("");
-//   const [loading, setLoading] = useState(false);
-
-//   // Crypto Keys
-//   const [keys, setKeys] = useState({ privateKey: null, publicKeyBase64: null });
-//   const [sharedAesKeys, setSharedAesKeys] = useState({}); // { targetUsername: AESKey }
-//   const sharedAesKeysRef = useRef(sharedAesKeys);
-
-//   useEffect(() => {
-//     sharedAesKeysRef.current = sharedAesKeys;
-//   }, [sharedAesKeys]);
-
-//   // Chat State
-//   const [users, setUsers] = useState([]);
-//   const [activeChat, setActiveChat] = useState(null);
-//   const [messages, setMessages] = useState({}); // { username: [{ from, text, isEncrypted, rawData }] }
-//   const [inputMessage, setInputMessage] = useState("");
-
-//   // MitM Logs
-//   const [mitmLogs, setMitmLogs] = useState([]);
-//   const messagesEndRef = useRef(null);
-//   const mitmEndRef = useRef(null);
-
-//   // Auto-scroll
-//   useEffect(() => {
-//     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-//   }, [messages, activeChat]);
-
-//   useEffect(() => {
-//     mitmEndRef.current?.scrollIntoView({ behavior: "smooth" });
-//   }, [mitmLogs]);
-
-//   const handleLogin = async (e) => {
-//     e.preventDefault();
-//     if (!username || !password) return setError("Username and password required");
-
-//     setLoading(true);
-//     setError("");
-
-//     try {
-//       // 1. Generate RSA Keys for the user
-//       const rsaKeys = await generateRSAKeyPair();
-//       setKeys(rsaKeys);
-
-//       // 2. Hash password
-//       const passwordHash = await hashPassword(password);
-
-//       // 3. Connect to WebSocket Server
-//       const newSocket = io("http://localhost:3001");
-
-//       newSocket.on("connect", () => {
-//         newSocket.emit(
-//           "register",
-//           { username, passwordHash, publicKey: rsaKeys.publicKeyBase64 },
-//           (response) => {
-//             if (response.success) {
-//               setSocket(newSocket);
-//               setIsLoggedIn(true);
-//               setLoading(false);
-//             } else {
-//               setError(response.message);
-//               setLoading(false);
-//               newSocket.disconnect();
-//             }
-//           }
-//         );
-//       });
-
-//       // Socket Events
-//       newSocket.on("user_list", (userList) => {
-//         setUsers(userList.filter((u) => u !== username));
-//       });
-
-//       newSocket.on("receive_aes_key", async ({ from, encryptedAesKey }) => {
-//         try {
-//           const aesKeyBase64 = await rsaDecrypt(rsaKeys.privateKey, encryptedAesKey);
-//           const aesKey = await importAESKey(aesKeyBase64);
-//           setSharedAesKeys((prev) => ({ ...prev, [from]: aesKey }));
-//         } catch (err) {
-//           console.error("Failed to decrypt AES key from", from, err);
-//         }
-//       });
-
-//       newSocket.on("receive_message", async ({ from, iv, encryptedMessage }) => {
-//         // Wait briefly if AES key is arriving
-//         setTimeout(async () => {
-//           try {
-//             const aesKey = sharedAesKeysRef.current[from];
-//             if (!aesKey) {
-//               console.error("No AES key for", from);
-//               return;
-//             }
-
-//             const decryptedText = await aesDecryptMessage(aesKey, iv, encryptedMessage);
-//             setMessages((prev) => ({
-//               ...prev,
-//               [from]: [
-//                 ...(prev[from] || []),
-//                 { from, text: decryptedText, isEncrypted: false },
-//               ],
-//             }));
-//           } catch (err) {
-//             console.error("Decryption failed", err);
-//           }
-//         }, 100);
-//       });
-
-//       newSocket.on("mitm_intercept", (log) => {
-//         setMitmLogs((prev) => [...prev, { ...log, time: new Date().toLocaleTimeString() }]);
-//       });
-
-//     } catch (err) {
-//       setError("Crypto initialization failed");
-//       setLoading(false);
-//     }
-//   };
-
-//   const startChat = (targetUser) => {
-//     setActiveChat(targetUser);
-//     if (!sharedAesKeys[targetUser]) {
-//       // Initiate Key Exchange
-//       socket.emit("request_public_key", targetUser, async (res) => {
-//         if (res.publicKey) {
-//           const aesKey = await generateAESKey();
-//           const aesKeyBase64 = await exportAESKey(aesKey);
-//           const encryptedAesKey = await rsaEncrypt(
-//             await importRSAPublicKey(res.publicKey),
-//             aesKeyBase64
-//           );
-
-//           socket.emit("send_aes_key", { to: targetUser, encryptedAesKey });
-//           setSharedAesKeys((prev) => ({ ...prev, [targetUser]: aesKey }));
-//         }
-//       });
-//     }
-//   };
-
-//   const sendMessage = async (e) => {
-//     e.preventDefault();
-//     if (!inputMessage.trim() || !activeChat || !sharedAesKeys[activeChat]) return;
-
-//     const textToSend = inputMessage;
-//     setInputMessage("");
-
-//     // Update local UI immediately
-//     setMessages((prev) => ({
-//       ...prev,
-//       [activeChat]: [
-//         ...(prev[activeChat] || []),
-//         { from: username, text: textToSend, isEncrypted: false },
-//       ],
-//     }));
-
-//     // Encrypt Message
-//     const aesKey = sharedAesKeys[activeChat];
-//     const { iv, ciphertext } = await aesEncryptMessage(aesKey, textToSend);
-
-//     // Send to Server
-//     socket.emit("send_message", {
-//       to: activeChat,
-//       iv: iv,
-//       encryptedMessage: ciphertext,
-//     });
-//   };
-
-//   if (!isLoggedIn) {
-//     return (
-//       <div className="login-screen">
-//         <div className="login-card">
-//           <h1>SecureChat</h1>
-//           <p>Hybrid Encrypted (RSA + AES) Communication</p>
-//           {error && <div className="error-text">{error}</div>}
-//           <form onSubmit={handleLogin}>
-//             <div className="input-group">
-//               <label>Username</label>
-//               <input
-//                 type="text"
-//                 value={username}
-//                 onChange={(e) => setUsername(e.target.value)}
-//                 autoComplete="off"
-//               />
-//             </div>
-//             <div className="input-group">
-//               <label>Password</label>
-//               <input
-//                 type="password"
-//                 value={password}
-//                 onChange={(e) => setPassword(e.target.value)}
-//               />
-//             </div>
-//             <button type="submit" className="btn" disabled={loading}>
-//               {loading ? <div className="loader"></div> : "Connect & Generate Keys"}
-//             </button>
-//           </form>
-//         </div>
-//       </div>
-//     );
-//   }
-
-//   return (
-//     <div className="app-container">
-//       {/* Sidebar */}
-//       <div className="sidebar">
-//         <div className="sidebar-header">
-//           <h2>Logged in as {username}</h2>
-//           <p>RSA 2048-bit Key Pair Active</p>
-//         </div>
-//         <div className="user-list">
-//           {users.length === 0 ? (
-//             <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", textAlign: "center", marginTop: "2rem" }}>
-//               No other users online
-//             </p>
-//           ) : (
-//             users.map((u) => (
-//               <div
-//                 key={u}
-//                 className={`user-item ${activeChat === u ? "active" : ""}`}
-//                 onClick={() => startChat(u)}
-//               >
-//                 <span>{u}</span>
-//                 <div className="status-dot"></div>
-//               </div>
-//             ))
-//           )}
-//         </div>
-//       </div>
-
-//       {/* Main Chat Area */}
-//       <div className="main-chat">
-//         {activeChat ? (
-//           <>
-//             <div className="chat-header">
-//               <h2>Chat with {activeChat}</h2>
-//               {sharedAesKeys[activeChat] ? (
-//                 <div className="key-status secure">
-//                   <span title="AES Key Exchanged">🔒 AES-GCM 256-bit Secured</span>
-//                 </div>
-//               ) : (
-//                 <div className="key-status">
-//                   <span>Exchanging Keys...</span>
-//                 </div>
-//               )}
-//             </div>
-
-//             <div className="messages-area">
-//               {(messages[activeChat] || []).map((msg, idx) => (
-//                 <div key={idx} className={`message ${msg.from === username ? "sent" : "received"}`}>
-//                   <div className="message-bubble">
-//                     <span className="message-text">{msg.text}</span>
-//                   </div>
-//                   <div className="message-meta">
-//                     {msg.from === username ? "You" : msg.from}
-//                   </div>
-//                 </div>
-//               ))}
-//               <div ref={messagesEndRef} />
-//             </div>
-
-//             <form className="chat-input" onSubmit={sendMessage}>
-//               <input
-//                 type="text"
-//                 placeholder="Type a secure message..."
-//                 value={inputMessage}
-//                 onChange={(e) => setInputMessage(e.target.value)}
-//                 disabled={!sharedAesKeys[activeChat]}
-//               />
-//               <button type="submit" disabled={!sharedAesKeys[activeChat] || !inputMessage.trim()}>
-//                 Send
-//               </button>
-//             </form>
-//           </>
-//         ) : (
-//           <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }}>
-//             Select a user to start a secure chat
-//           </div>
-//         )}
-//       </div>
-
-//       {/* MitM Wiretap Panel */}
-//       <div className="mitm-panel">
-//         <div className="mitm-header">
-//           <h2>⚠️ MitM Wiretap</h2>
-//           <p>Real-time view of intercepted network traffic</p>
-//         </div>
-//         <div className="mitm-logs">
-//           {mitmLogs.map((log, i) => (
-//             <div key={i} className="log-entry">
-//               <span className="log-time">[{log.time}]</span>
-//               <span className="log-title">{log.type} Intercepted</span>
-//               <div>From: {log.from} &rarr; To: {log.to}</div>
-//               {log.iv && <div>IV: <span className="log-highlight">{log.iv}</span></div>}
-//               <div style={{ marginTop: "0.5rem" }}>
-//                 Payload: <span className="log-data">{log.payload.length > 100 ? log.payload.substring(0, 100) + "..." : log.payload}</span>
-//               </div>
-//             </div>
-//           ))}
-//           <div ref={mitmEndRef} />
-//         </div>
-//       </div>
-//     </div>
-//   );
-// }
-
-
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -351,11 +25,9 @@ export default function ChatApp() {
   const [messages, setMessages] = useState({});
   const [inputMessage, setInputMessage] = useState("");
   const [mitmLogs, setMitmLogs] = useState([]);
-
   const [keys, setKeys] = useState({});
   const [sharedAesKeys, setSharedAesKeys] = useState({});
   const sharedAesKeysRef = useRef(sharedAesKeys);
-
   const messagesEndRef = useRef(null);
   const mitmEndRef = useRef(null);
 
@@ -373,10 +45,8 @@ export default function ChatApp() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-
     const rsaKeys = await generateRSAKeyPair();
     setKeys(rsaKeys);
-
     const passwordHash = await hashPassword(password);
     const newSocket = io("http://localhost:3001");
 
@@ -406,9 +76,7 @@ export default function ChatApp() {
     newSocket.on("receive_message", async ({ from, iv, encryptedMessage }) => {
       const aesKey = sharedAesKeysRef.current[from];
       if (!aesKey) return;
-
       const decrypted = await aesDecryptMessage(aesKey, iv, encryptedMessage);
-
       setMessages((prev) => ({
         ...prev,
         [from]: [...(prev[from] || []), { from, text: decrypted }],
@@ -418,14 +86,13 @@ export default function ChatApp() {
     newSocket.on("mitm_intercept", (log) => {
       setMitmLogs((prev) => [
         ...prev,
-        { ...log, time: new Date().toLocaleTimeString() },
+        { ...log, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) },
       ]);
     });
   };
 
   const startChat = (target) => {
     setActiveChat(target);
-
     if (!sharedAesKeys[target]) {
       socket.emit("request_public_key", target, async (res) => {
         const aesKey = await generateAESKey();
@@ -434,7 +101,6 @@ export default function ChatApp() {
           await importRSAPublicKey(res.publicKey),
           aesKeyBase64
         );
-
         socket.emit("send_aes_key", { to: target, encryptedAesKey });
         setSharedAesKeys((prev) => ({ ...prev, [target]: aesKey }));
       });
@@ -443,122 +109,386 @@ export default function ChatApp() {
 
   const sendMessage = async (e) => {
     e.preventDefault();
-    if (!inputMessage.trim()) return;
-
+    if (!inputMessage.trim() || !activeChat || !sharedAesKeys[activeChat]) return;
     const text = inputMessage;
     setInputMessage("");
-
     setMessages((prev) => ({
       ...prev,
-      [activeChat]: [
-        ...(prev[activeChat] || []),
-        { from: username, text },
-      ],
+      [activeChat]: [...(prev[activeChat] || []), { from: username, text }],
     }));
-
-    const { iv, ciphertext } = await aesEncryptMessage(
-      sharedAesKeys[activeChat],
-      text
-    );
-
-    socket.emit("send_message", {
-      to: activeChat,
-      iv,
-      encryptedMessage: ciphertext,
-    });
+    const { iv, ciphertext } = await aesEncryptMessage(sharedAesKeys[activeChat], text);
+    socket.emit("send_message", { to: activeChat, iv, encryptedMessage: ciphertext });
   };
 
+  // ─── LOGIN ──────────────────────────────────────────────────────────────────
   if (!isLoggedIn) {
     return (
-      <div className="login">
-        <form onSubmit={handleLogin}>
-          <h2>🔐 SecureChat Login</h2>
-          <input
-            placeholder="Username"
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button>Login</button>
-        </form>
-      </div>
+      <>
+        <style>{`html,body{margin:0;padding:0;height:100%;}`}</style>
+        <div style={styles.loginWrapper}>
+          <div style={styles.loginCard}>
+            <div style={styles.loginLogo}>💬</div>
+            <h2 style={styles.loginTitle}>SecureChat</h2>
+            <p style={styles.loginSub}>End-to-end encrypted · RSA + AES-256</p>
+            <form onSubmit={handleLogin} style={styles.loginForm}>
+              <input
+                style={styles.loginInput}
+                placeholder="Username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="off"
+              />
+              <input
+                style={styles.loginInput}
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button style={styles.loginBtn} type="submit">
+                Connect &amp; Generate Keys
+              </button>
+            </form>
+          </div>
+        </div>
+      </>
     );
   }
 
+  // ─── MAIN APP ───────────────────────────────────────────────────────────────
   return (
-    <div className="container">
-      {/* Sidebar */}
-      <div className="sidebar">
-        <h3>Chats</h3>
-        {users.map((u) => (
-          <div key={u} onClick={() => startChat(u)} className="chat-user">
-            {u}
-          </div>
-        ))}
-      </div>
+    <>
+      {/* Force html/body/next root to fill viewport with zero overflow */}
+      <style>{`
+        html, body, #__next {
+          margin: 0; padding: 0;
+          height: 100%; width: 100%;
+          overflow: hidden;
+        }
+      `}</style>
 
-      {/* Chat */}
-      <div className="chat">
-        <div className="chat-header">
-          {activeChat ? `Chat with ${activeChat} 🔒 AES-256` : "Select user"}
-        </div>
+      <div style={styles.appWrapper}>
 
-        <div className="chat-messages">
-          {(messages[activeChat] || []).map((msg, i) => (
-            <div
-              key={i}
-              className={
-                msg.from === username ? "bubble sent" : "bubble received"
-              }
-            >
-              {msg.text}
-            </div>
-          ))}
-          <div ref={messagesEndRef}></div>
-        </div>
-
-        {activeChat && (
-          <form className="chat-input" onSubmit={sendMessage}>
-            <input
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="Type message..."
-            />
-            <button>Send</button>
-          </form>
-        )}
-      </div>
-
-      {/* MitM Panel */}
-      <div className="mitm">
-        <h3>⚠️ Professor View – MitM Attack Simulation</h3>
-
-        {mitmLogs.map((log, i) => (
-          <div key={i} className="mitm-log">
+        {/* ── SIDEBAR ── */}
+        <div style={styles.sidebar}>
+          <div style={styles.sidebarHeader}>
+            <div style={styles.sidebarAvatar}>{username[0]?.toUpperCase()}</div>
             <div>
-              <b>{log.time}</b> | {log.from} → {log.to}
-            </div>
-
-            <div className="encrypted">
-              🔒 Encrypted Payload:
-              <div>{log.payload}</div>
-            </div>
-
-            <div className="iv">
-              IV: {log.iv}
-            </div>
-
-            <div className="status">
-              ❌ Attacker cannot decrypt (No AES key)
+              <div style={styles.sidebarName}>{username}</div>
+              <div style={styles.sidebarSub}>🔑 RSA-2048 active</div>
             </div>
           </div>
-        ))}
+          <div style={styles.chatList}>
+            {users.length === 0 ? (
+              <p style={styles.noUsers}>No users online</p>
+            ) : (
+              users.map((u) => (
+                <div
+                  key={u}
+                  style={{ ...styles.chatItem, background: activeChat === u ? "#d9fdd3" : "transparent" }}
+                  onClick={() => startChat(u)}
+                >
+                  <div style={styles.chatItemAvatar}>{u[0]?.toUpperCase()}</div>
+                  <div style={styles.chatItemMeta}>
+                    <div style={styles.chatItemName}>{u}</div>
+                    <div style={styles.chatItemSub}>
+                      {sharedAesKeys[u] ? "🔒 AES-256 secured" : "Tap to start chat"}
+                    </div>
+                  </div>
+                  {sharedAesKeys[u] && <div style={styles.onlineDot} />}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
 
-        <div ref={mitmEndRef}></div>
+        {/* ── CHAT AREA ── */}
+        <div style={styles.chatArea}>
+          <div style={styles.chatHeader}>
+            {activeChat ? (
+              <>
+                <div style={styles.chatHeaderAvatar}>{activeChat[0]?.toUpperCase()}</div>
+                <div>
+                  <div style={styles.chatHeaderName}>{activeChat}</div>
+                  <div style={styles.chatHeaderSub}>
+                    {sharedAesKeys[activeChat] ? "🔒 End-to-end encrypted" : "Exchanging keys..."}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <span style={{ color: "#fff", opacity: 0.7, fontSize: 14 }}>
+                Select a user to start chatting
+              </span>
+            )}
+          </div>
+
+          <div style={styles.messagesArea}>
+            {activeChat &&
+              (messages[activeChat] || []).map((msg, i) => {
+                const isMine = msg.from === username;
+                return (
+                  <div key={i} style={{ display: "flex", justifyContent: isMine ? "flex-end" : "flex-start", marginBottom: 4 }}>
+                    <div style={isMine ? styles.bubbleSent : styles.bubbleReceived}>
+                      {!isMine && <div style={styles.bubbleSender}>{msg.from}</div>}
+                      {msg.text}
+                      <div style={styles.bubbleTime}>
+                        {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {isMine && " ✓✓"}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {activeChat && (
+            <form style={styles.inputRow} onSubmit={sendMessage}>
+              <input
+                style={styles.messageInput}
+                placeholder={sharedAesKeys[activeChat] ? "Type a message..." : "Waiting for key exchange..."}
+                value={inputMessage}
+                onChange={(e) => setInputMessage(e.target.value)}
+                disabled={!sharedAesKeys[activeChat]}
+              />
+              <button
+                style={{ ...styles.sendBtn, opacity: (!sharedAesKeys[activeChat] || !inputMessage.trim()) ? 0.5 : 1 }}
+                type="submit"
+                disabled={!sharedAesKeys[activeChat] || !inputMessage.trim()}
+              >
+                ➤
+              </button>
+            </form>
+          )}
+        </div>
+
+        {/* ── MITM PANEL ── */}
+        <div style={styles.mitmPanel}>
+          <div style={styles.mitmHeader}>
+            <div style={styles.mitmTitle}>⚠️ Man in middle View</div>
+            <div style={styles.mitmSub}>MitM Wiretap — what the attacker sees</div>
+          </div>
+          <div style={styles.mitmBody}>
+            {mitmLogs.length === 0 && (
+              <div style={styles.mitmEmpty}>
+                Waiting for traffic...<br />Start a chat to see intercepted data.
+              </div>
+            )}
+            {mitmLogs.map((log, i) => (
+              <div key={i} style={styles.mitmCard}>
+                <div style={styles.mitmCardHeader}>
+                  <span style={styles.mitmCardType}>
+                    {log.type === "KEY_EXCHANGE" ? "🔑 Key Exchange" : "✉️ Message"}
+                  </span>
+                  <span style={styles.mitmCardTime}>{log.time}</span>
+                </div>
+
+                <div style={styles.mitmSection}>
+                  <span style={styles.mitmLabel}>Route</span>
+                  <span style={styles.mitmValue}>{log.from} → {log.to}</span>
+                </div>
+
+                {log.iv && (
+                  <div style={styles.mitmSection}>
+                    <span style={styles.mitmLabel}>IV (Random Nonce)</span>
+                    <code style={styles.mitmCode}>{log.iv}</code>
+                  </div>
+                )}
+
+                <div style={styles.mitmSection}>
+                  <span style={styles.mitmLabel}>
+                    {log.type === "KEY_EXCHANGE" ? "Encrypted AES Key" : "Encrypted Payload"}
+                  </span>
+                  <code style={styles.mitmPayload}>
+                    {log.payload.length > 80 ? log.payload.slice(0, 80) + "..." : log.payload}
+                  </code>
+                </div>
+
+                <div style={styles.mitmExplain}>
+                  {log.type === "KEY_EXCHANGE"
+                    ? "This AES key is locked with RSA encryption. Attacker can see it but cannot open it — only the recipient's private RSA key can unlock it."
+                    : "This is the real message, scrambled with AES-256. Without the AES key, it's meaningless random data."}
+                </div>
+
+                <div style={styles.mitmVerdict}>❌ Attacker cannot decrypt this</div>
+              </div>
+            ))}
+            <div ref={mitmEndRef} />
+          </div>
+        </div>
+
       </div>
-    </div>
+    </>
   );
 }
+
+// ─── STYLES ──────────────────────────────────────────────────────────────────
+const styles = {
+  loginWrapper: {
+    height: "100vh", display: "flex", alignItems: "center",
+    justifyContent: "center", background: "#f0f2f5",
+  },
+  loginCard: {
+    background: "#fff", borderRadius: 16, padding: "40px 32px", width: 340,
+    boxShadow: "0 4px 24px rgba(0,0,0,0.10)", textAlign: "center",
+  },
+  loginLogo: { fontSize: 48, marginBottom: 8 },
+  loginTitle: { fontSize: 22, fontWeight: 700, color: "#075e54", marginBottom: 4 },
+  loginSub: { fontSize: 13, color: "#888", marginBottom: 24 },
+  loginForm: { display: "flex", flexDirection: "column", gap: 12 },
+  loginInput: {
+    padding: "11px 14px", borderRadius: 8, border: "1px solid #ddd",
+    fontSize: 14, outline: "none",
+  },
+  loginBtn: {
+    padding: 12, borderRadius: 8, background: "#25D366", color: "#fff",
+    border: "none", fontWeight: 600, fontSize: 14, cursor: "pointer",
+  },
+
+  // Fills the full viewport — no scrollbar on body
+  appWrapper: {
+    display: "flex",
+    height: "100vh",
+    width: "100vw",
+    overflow: "hidden",
+    background: "#f0f2f5",
+  },
+
+  sidebar: {
+    width: 240, minWidth: 180,
+    display: "flex", flexDirection: "column",
+    background: "#fff", borderRight: "1px solid #e9edef",
+    overflow: "hidden",
+  },
+  sidebarHeader: {
+    display: "flex", alignItems: "center", gap: 10,
+    padding: "14px 16px", background: "#f0f2f5",
+    borderBottom: "1px solid #e9edef", flexShrink: 0,
+  },
+  sidebarAvatar: {
+    width: 40, height: 40, borderRadius: "50%", background: "#25D366",
+    color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
+    fontWeight: 700, fontSize: 16, flexShrink: 0,
+  },
+  sidebarName: { fontWeight: 600, fontSize: 14, color: "#111" },
+  sidebarSub: { fontSize: 11, color: "#888" },
+  chatList: { flex: 1, overflowY: "auto" },
+  noUsers: { fontSize: 13, color: "#999", textAlign: "center", marginTop: 32, padding: "0 16px" },
+  chatItem: {
+    display: "flex", alignItems: "center", gap: 10,
+    padding: "10px 16px", cursor: "pointer", borderBottom: "1px solid #f0f2f5",
+  },
+  chatItemAvatar: {
+    width: 42, height: 42, borderRadius: "50%", background: "#128C7E",
+    color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
+    fontWeight: 700, fontSize: 16, flexShrink: 0,
+  },
+  chatItemMeta: { flex: 1, minWidth: 0 },
+  chatItemName: { fontWeight: 600, fontSize: 14, color: "#111" },
+  chatItemSub: { fontSize: 11, color: "#888", marginTop: 1 },
+  onlineDot: { width: 8, height: 8, borderRadius: "50%", background: "#25D366", flexShrink: 0 },
+
+  chatArea: {
+    flex: 1, display: "flex", flexDirection: "column",
+    background: "#efeae2", overflow: "hidden",
+  },
+  chatHeader: {
+    display: "flex", alignItems: "center", gap: 12,
+    padding: "10px 16px", background: "#075e54",
+    minHeight: 58, flexShrink: 0,
+  },
+  chatHeaderAvatar: {
+    width: 38, height: 38, borderRadius: "50%", background: "#25D366",
+    color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
+    fontWeight: 700, fontSize: 15, flexShrink: 0,
+  },
+  chatHeaderName: { fontWeight: 600, fontSize: 15, color: "#fff" },
+  chatHeaderSub: { fontSize: 11, color: "rgba(255,255,255,0.8)", marginTop: 1 },
+
+  // This is the only scrollable region in the chat column
+  messagesArea: {
+    flex: 1, overflowY: "auto", padding: "16px 12px",
+  },
+  bubbleSent: {
+    background: "#d9fdd3", borderRadius: "8px 0px 8px 8px",
+    padding: "7px 10px", maxWidth: 320, fontSize: 14, color: "#111",
+    boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
+  },
+  bubbleReceived: {
+    background: "#fff", borderRadius: "0px 8px 8px 8px",
+    padding: "7px 10px", maxWidth: 320, fontSize: 14, color: "#111",
+    boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
+  },
+  bubbleSender: { fontSize: 11, fontWeight: 600, color: "#128C7E", marginBottom: 2 },
+  bubbleTime: { fontSize: 10, color: "#999", textAlign: "right", marginTop: 3 },
+
+  inputRow: {
+    display: "flex", alignItems: "center", gap: 8,
+    padding: "8px 12px", background: "#f0f2f5",
+    borderTop: "1px solid #e9edef", flexShrink: 0,
+  },
+  messageInput: {
+    flex: 1, padding: "9px 14px", borderRadius: 24,
+    border: "none", background: "#fff", fontSize: 14,
+    outline: "none", color: "#111",
+  },
+  sendBtn: {
+    width: 40, height: 40, borderRadius: "50%", background: "#25D366",
+    color: "#fff", border: "none", fontSize: 16, cursor: "pointer",
+    display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+  },
+
+  mitmPanel: {
+    width: 280, minWidth: 240,
+    display: "flex", flexDirection: "column",
+    background: "#fff", borderLeft: "1px solid #e9edef",
+    overflow: "hidden",
+  },
+  mitmHeader: {
+    padding: "12px 14px", background: "#b71c1c",
+    color: "#fff", flexShrink: 0,
+  },
+  mitmTitle: { fontWeight: 700, fontSize: 14 },
+  mitmSub: { fontSize: 11, opacity: 0.85, marginTop: 2 },
+
+  // Only the log list scrolls inside the panel
+  mitmBody: {
+    flex: 1, overflowY: "auto",
+    padding: 10, display: "flex", flexDirection: "column", gap: 10,
+  },
+  mitmEmpty: { fontSize: 12, color: "#999", textAlign: "center", marginTop: 32, lineHeight: 1.8 },
+  mitmCard: {
+    borderRadius: 8, border: "1px solid #e9edef",
+    overflow: "hidden", background: "#fafafa",
+  },
+  mitmCardHeader: {
+    display: "flex", justifyContent: "space-between", alignItems: "center",
+    padding: "6px 10px", background: "#ffcdd2",
+  },
+  mitmCardType: { fontSize: 12, fontWeight: 700, color: "#b71c1c" },
+  mitmCardTime: { fontSize: 10, color: "#888" },
+  mitmSection: { padding: "6px 10px 0", display: "flex", flexDirection: "column", gap: 2 },
+  mitmLabel: {
+    fontSize: 10, fontWeight: 600, color: "#888",
+    textTransform: "uppercase", letterSpacing: "0.5px",
+  },
+  mitmValue: { fontSize: 12, color: "#333" },
+  mitmCode: {
+    fontFamily: "monospace", fontSize: 10, background: "#eee",
+    padding: "2px 5px", borderRadius: 4, wordBreak: "break-all", color: "#333",
+  },
+  mitmPayload: {
+    fontFamily: "monospace", fontSize: 9, background: "#1a1a2e",
+    color: "#e0e0e0", padding: "6px 8px", borderRadius: 4,
+    wordBreak: "break-all", lineHeight: 1.5, display: "block",
+  },
+  mitmExplain: {
+    margin: "6px 10px 4px", padding: "6px 8px",
+    background: "#fff3e0", borderLeft: "3px solid #ff9800",
+    borderRadius: "0 4px 4px 0", fontSize: 11, color: "#555", lineHeight: 1.5,
+  },
+  mitmVerdict: {
+    margin: "0 10px 10px", fontSize: 11,
+    fontWeight: 600, color: "#b71c1c", paddingTop: 4,
+  },
+};
