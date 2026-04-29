@@ -12,3 +12,15 @@
 [2026-04-29T18:19:29.176Z] User logged in: alice
 [2026-04-29T18:22:23.459Z] User disconnected: alice
 [2026-04-29T18:22:23.461Z] User disconnected: bob
+[2026-04-29T18:23:28.069Z] User logged in: alice
+[2026-04-29T18:23:28.423Z] User logged in: bob
+[2026-04-29T18:23:33.202Z] User disconnected: alice
+[2026-04-29T18:23:33.266Z] User disconnected: bob
+[2026-04-29T18:23:35.695Z] User logged in: alice
+[2026-04-29T18:23:44.013Z] User logged in: al
+[2026-04-29T18:23:47.453Z] Encrypted AES Key sent from al to alice | Payload: 5Zjd4j7ho/8rTd7Aj6PCHqrxhTp9bw...
+[2026-04-29T18:23:56.698Z] Message from al to alice | IV: ZZjnUL/k6Z6Womuo | Ciphertext: V8MeCXiCvExBbr9MZxoM9t/Rlg==...
+[2026-04-29T18:24:06.584Z] Message from alice to al | IV: 6kBojbI29pfI7niP | Ciphertext: RUCa/qCXA1xF5EXQbIpjw6c3wqxV...
+[2026-04-29T18:28:05.803Z] User disconnected: alice
+[2026-04-29T18:28:34.576Z] User logged in: alice
+[2026-04-29T18:29:07.663Z] User disconnected: al

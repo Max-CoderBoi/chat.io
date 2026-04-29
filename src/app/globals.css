@@ -28,10 +28,10 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  background-image: 
-    radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
-    radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
-    radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+  background-image:
+    radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+    radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+    radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
   background-attachment: fixed;
 }
 
@@ -67,7 +67,7 @@ body {
   border: 1px solid var(--surface-border);
   text-align: center;
   width: 400px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
 }
 
 .login-card h1 {
@@ -418,12 +418,112 @@ body {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .error-text {
   color: var(--danger-color);
   font-size: 0.85rem;
   margin-bottom: 1rem;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #111b21;
+  color: white;
+}
+
+.container {
+  display: flex;
+  height: 100vh;
+}
+
+.sidebar {
+  width: 20%;
+  background: #202c33;
+  padding: 15px;
+}
+
+.chat {
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  background: #0b141a;
+}
+
+.chat-header {
+  padding: 15px;
+  background: #202c33;
+  font-weight: bold;
+}
+
+.chat-messages {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.bubble {
+  padding: 10px 15px;
+  margin: 8px 0;
+  border-radius: 15px;
+  max-width: 60%;
+}
+
+.sent {
+  background: #005c4b;
+  align-self: flex-end;
+}
+
+.received {
+  background: #202c33;
+}
+
+.chat-input {
+  display: flex;
+  padding: 10px;
+  background: #202c33;
+}
+
+.chat-input input {
+  flex: 1;
+  padding: 10px;
+  border-radius: 20px;
+  border: none;
+}
+
+.chat-input button {
+  margin-left: 10px;
+}
+
+.mitm {
+  width: 30%;
+  background: #1e1e2f;
+  padding: 15px;
+  overflow-y: auto;
+  border-left: 3px solid red;
+}
+
+.mitm-log {
+  background: #2a2a40;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+
+.encrypted {
+  color: #ff6b6b;
+  font-size: 12px;
+}
+
+.status {
+  color: #ffcc00;
+  font-weight: bold;
 }
